@@ -13,20 +13,24 @@
 // =========================================================================
 // =========================================================================
 
+// Hardware pins and sensor type
 const uint8_t PIN_EXTERNAL_LED = 8;
 const uint8_t PIN_PIR = 4;
 const uint8_t PIN_BUZ = 6;
 const uint8_t PIN_DHT = 2;
 const uint8_t DHT_TYPE = DHT11;
 
+// Startup and motion detection
 const unsigned long PIR_THRESHOLD_MS = 2500;
 const unsigned long SETUP_WAIT_MS = 60000;
 const int MAX_WIFI_RETRY = 5;
 
-const char* CSE_HOST = LAB_CSE_HOST;
-const int CSE_PORT = LAB_CSE_PORT;
-const char* M2M_ORIGIN = LAB_M2M_ORIGIN;
+// oneM2M HTTP endpoint and originator
+const char* const CSE_HOST = "192.0.2.1";
+const int CSE_PORT = 7599;
+const char* const M2M_ORIGIN = "YOUR_HTTP_ORIGINATOR";
 
+// oneM2M resource paths
 const char* CSE_RES_ID  = "Mobius";
 const char* AE_NAME     = "Arduino";
 const char* AE_RES_ID   = "Mobius/Arduino";
@@ -35,6 +39,18 @@ const char* LED_RES_ID  = "Mobius/Arduino/led";
 const char* BUZ_RES_ID  = "Mobius/Arduino/buz";
 const char* TEMP_RES_ID = "Mobius/Arduino/temperature";
 const char* HUM_RES_ID  = "Mobius/Arduino/humidity";
+
+// MQTT notification reception
+const char* const MQTT_HOST = "192.0.2.1";
+const uint16_t MQTT_PORT = 1883;
+const char* const MQTT_CLIENT_ID = "arduino-lab-01";
+// Use the exact topic published by the CSE for the HTTP-created subscription.
+const char* const MQTT_NOTIFICATION_TOPIC = "arduino-noti/json";
+// Match the exact sur emitted by the CSE.
+const char* const LAB_SUBSCRIPTION_REFERENCE = "Mobius/Arduino/buz_cmd/arduino-notify";
+const unsigned long MQTT_RECONNECT_INTERVAL_MS = 5000;
+const uint16_t MQTT_SOCKET_TIMEOUT_S = 2;
+const uint16_t MQTT_BUFFER_SIZE = 2048;
 
 enum HttpResult {
   HTTP_OK = 1,
@@ -87,10 +103,10 @@ void setup() {
   printWifiStatus();
   setupOneM2MResources();
 
-  mqttClient.setServer(LAB_MQTT_HOST, LAB_MQTT_PORT);
-  mqttClient.setSocketTimeout(2);
+  mqttClient.setServer(MQTT_HOST, MQTT_PORT);
+  mqttClient.setSocketTimeout(MQTT_SOCKET_TIMEOUT_S);
   mqttClient.setCallback(handleMqttMessage);
-  mqttReady = mqttClient.setBufferSize(2048);
+  mqttReady = mqttClient.setBufferSize(MQTT_BUFFER_SIZE);
   if (!mqttReady) Serial.println(F("[MQTT] Could not allocate receive buffer."));
 }
 
@@ -434,26 +450,26 @@ void serviceMqtt() {
   }
 
   const unsigned long now = millis();
-  if (mqttAttempted && now - lastMqttAttempt < 5000) return;
+  if (mqttAttempted && now - lastMqttAttempt < MQTT_RECONNECT_INTERVAL_MS) return;
   mqttAttempted = true;
   lastMqttAttempt = now;
 
-  if (!mqttClient.connect(LAB_MQTT_CLIENT_ID)) {
+  if (!mqttClient.connect(MQTT_CLIENT_ID)) {
     Serial.print(F("[MQTT] Connect failed, state "));
     Serial.println(mqttClient.state());
     return;
   }
-  if (!mqttClient.subscribe(LAB_MQTT_TOPIC, 1)) {
+  if (!mqttClient.subscribe(MQTT_NOTIFICATION_TOPIC, 1)) {
     Serial.println(F("[MQTT] Could not send subscription."));
     mqttClient.disconnect();
     return;
   }
   Serial.print(F("[MQTT] Listening on "));
-  Serial.println(LAB_MQTT_TOPIC);
+  Serial.println(MQTT_NOTIFICATION_TOPIC);
 }
 
 void handleMqttMessage(char* topic, byte* payload, unsigned int length) {
-  if (strcmp(topic, LAB_MQTT_TOPIC) != 0) return;
+  if (strcmp(topic, MQTT_NOTIFICATION_TOPIC) != 0) return;
 
   JsonDocument request;
   if (deserializeJson(request, static_cast<const byte*>(payload), length)) {
@@ -464,23 +480,6 @@ void handleMqttMessage(char* topic, byte* payload, unsigned int length) {
   JsonObjectConst signal = request["pc"]["m2m:sgn"];
   const char* subscription = signal["sur"] | "";
   if (signal.isNull() || strcmp(subscription, LAB_SUBSCRIPTION_REFERENCE) != 0) return;
-
-  // Acknowledge matching NOTIFY requests when the classroom CSE expects a response.
-  const char* requestId = request["rqi"] | "";
-  if (requestId[0] && strlen(LAB_MQTT_RESPONSE_TOPIC)) {
-    JsonDocument response;
-    response["rsc"] = 2000;
-    response["rqi"] = requestId;
-    const char* release = request["rvi"];
-    if (release) response["rvi"] = release;
-    char reply[256];
-    if (measureJson(response) < sizeof(reply)) {
-      serializeJson(response, reply, sizeof(reply));
-      if (!mqttClient.publish(LAB_MQTT_RESPONSE_TOPIC, reply)) {
-        Serial.println(F("[MQTT] Could not send notification response."));
-      }
-    }
-  }
 
   if ((signal["vrq"] | false) || (signal["sud"] | false)) return;
   const char* command = signal["nev"]["rep"]["m2m:cin"]["con"];
