@@ -1,0 +1,7 @@
+/slides/
+*.pptx
+*.ppt
+arduino_secrets.h
+secrets.h
+/oneM2M_Arduino_R4_r0.ino
+/oneM2M_Arduino_R4.ino_r1.ino
