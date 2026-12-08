@@ -4,8 +4,8 @@ Open the sketch whose name matches its folder in Arduino IDE.
 
 | Sketch | Use |
 | --- | --- |
-| `oneM2M_Arduino_R4_r2_student` | Complete TODOs 1–7 for DHT11 and TODO 8 for the buzzer. The starter already parses MQTT notifications and prints their command. |
-| `oneM2M_Arduino_R4_r2_complete` | See the finished implementation and compare your work. |
+| `oneM2M_Arduino_R4_student` | Complete TODOs 1–7 for DHT11 and TODO 8 for the buzzer. The starter already parses MQTT notifications and prints their command. |
+| `oneM2M_Arduino_R4_complete` | See the finished implementation and compare your work. |
 
 Install **Arduino UNO R4 Boards**, select **Arduino UNO R4 WiFi**, and install **ArduinoJson 7**, **PubSubClient**, and **DHT sensor library by Adafruit** (including **Adafruit Unified Sensor**). WiFiS3 comes with the board package.
 
