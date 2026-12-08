@@ -14,7 +14,7 @@ Install **Arduino UNO R4 Boards**, select **Arduino UNO R4 WiFi**, and install *
 | DHT11 module data | D2 |
 | HC-SR501 PIR output | D4 |
 | Passive piezo buzzer signal | D6 |
-| LED with series resistor | D8 |
+| LED with 680 Ω series resistor | D8 |
 
 Connect grounds together and follow the markings on your sensor modules. For the DHT11 module shown in class, connect VCC to 5 V and GND to GND. Use the 9600-baud Serial Monitor and allow about one minute for PIR warm-up during setup.
 
